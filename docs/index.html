@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRM — No-Mix Tables</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;margin:0;background:#f8fafc;color:#0f172a}
+  .wrap{max-width:1100px;margin:16px auto;padding:0 12px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .content{padding:12px}
+  .opts label{display:flex;gap:8px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin:6px 0;background:#f8fafc}
+  pre{white-space:pre-wrap;background:#f1f5f9;border:1px dashed #e2e8f0;padding:8px;border-radius:10px}
+  table{width:100%;border-collapse:collapse;margin:8px 0}
+  th,td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left}
+  thead th{background:#f1f5f9}
+</style></head>
+<body><div class="wrap">
+<h1>FRM Part II — Trainer (No-Mix Tables)</h1>
+<div id="app">Loading…</div>
+</div>
+<script>
+function seg(raw){
+  if(raw==null) return '';
+  var lines = String(raw).split(/\r?\n/);
+  var i=0, out=[];
+  function esc(s){return s.replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+  function emitText(buf){ if(!buf.length) return; var t=buf.join('\n').replace(/^\n+|\n+$/g,''); if(t) out.push('<pre>'+esc(t)+'</pre>'); }
+  while(i<lines.length){
+    var L=lines[i];
+    if(L.indexOf('|')>=0 && i+1<lines.length && lines[i+1].indexOf('|')>=0 && /-(2,)/.test(lines[i+1])){
+      var start=i, j=i;
+      while(j<lines.length && lines[j].indexOf('|')>=0) j++;
+      var block=lines.slice(start,j); i=j;
+      var rows=block.map(line=>line.split('|').map(c=>c.trim()).filter((c,k,a)=>!(k==0&&c==='') && !(k==a.length-1&&c==='')));
+      if(rows.length>=2){
+        var head=rows[0], body=rows.slice(2);
+        var html='<table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>';
+        for(var r=0;r<body.length;r++) html+='<tr>'+body[r].map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>';
+        html+='</tbody></table>'; out.push(html);
+      } else emitText(block);
+      continue;
+    }
+    if(/\S\s{2,}\S/.test(L)){
+      var start=i, j=i;
+      while(j<lines.length && /\S\s{2,}\S/.test(lines[j])) j++;
+      var block=lines.slice(start,j); i=j;
+      var rows=block.filter(s=>s.trim()).map(s=>s.trim().split(/\s{2,}/));
+      if(rows.length>=2){
+        var html='<table><tbody>';
+        for(var r=0;r<rows.length;r++) html+='<tr>'+rows[r].map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>';
+        html+='</tbody></table>'; out.push(html);
+      } else emitText(block);
+      continue;
+    }
+    var start=i, j=i;
+    while(j<lines.length && !(lines[j].indexOf('|')>=0 && j+1<lines.length && lines[j+1].indexOf('|')>=0 && /-(2,)/.test(lines[j+1])) && !/\S\s{2,}\S/.test(lines[j])) j++;
+    var block=lines.slice(start,j); i=j; emitText(block);
+  }
+  return out.join('');
+}
+
+fetch('data.json', {cache:'no-store'}).then(r=>r.json()).then(DATA=>{
+  var app=document.getElementById('app'); app.innerHTML='';
+  DATA.sort((a,b)=>a.number-b.number).forEach(q=>{
+    var d=document.createElement('div'); d.className='card';
+    var inner='<div class="content"><div><strong>Q'+q.number+'.</strong><div class="stem">'+seg(q.stem||'')+'</div></div><div class="opts">';
+    ['A','B','C','D'].forEach(L=>{ var o=(q.options&&q.options[L])||''; inner+='<label><input type="radio" name="q'+q.number+'" value="'+L+'"> '+L+'. <span>'+seg(o)+'</span></label>'; });
+    inner+='</div><details><summary>Official solution</summary><div class="official">'+(q.official||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div><div>Correct: <b>'+q.answer+'</b></div></details></div>';
+    d.innerHTML=inner; app.appendChild(d);
+  });
+});
+</script>
+</body></html>
